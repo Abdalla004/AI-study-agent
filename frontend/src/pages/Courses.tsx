@@ -1,32 +1,71 @@
 
-import { BookOpen, Plus, ArrowUpRight } from "lucide-react";
+import { useEffect, useState } from "react";
+import { BookOpen, Plus, ArrowUpRight, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
-
-const courses = [
-  {
-    name: "Data Structures & Algorithms",
-    code: "CSCI 1933",
-    description: "Learn data structures, algorithms, and problem-solving.",
-    progress: 72,
-    color: "bg-blue-500",
-  },
-  {
-    name: "Cloud Computing",
-    code: "IT Infrastructure",
-    description: "Explore cloud platforms, services, and infrastructure.",
-    progress: 45,
-    color: "bg-violet-500",
-  },
-  {
-    name: "Cybersecurity",
-    code: "Information Security",
-    description: "Study security principles, threats, and defenses.",
-    progress: 86,
-    color: "bg-emerald-500",
-  },
-];
+import { getCourses, createCourse } from "../services/api";
+import type { Course } from "../services/api";
 
 function Courses() {
+  const navigate = useNavigate();
+
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  async function loadCourses() {
+    try {
+      setError("");
+      const data = await getCourses();
+      setCourses(data);
+    } catch (err) {
+      setError("Could not load courses. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadCourses();
+  }, []);
+
+  async function handleCreateCourse(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+
+    if (!name.trim()) {
+      setError("Please enter a course name.");
+      return;
+    }
+
+    try {
+      setSaving(true);
+      setError("");
+      setSuccess("");
+
+      const newCourse = await createCourse({
+        name: name.trim(),
+        description: description.trim(),
+      });
+
+      setCourses((current) => [...current, newCourse]);
+      setName("");
+      setDescription("");
+      setShowForm(false);
+      setSuccess("Course created successfully!");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not create course."
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <>
       <Sidebar />
@@ -44,51 +83,156 @@ function Courses() {
               </p>
             </div>
 
-            <button className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold hover:bg-blue-500">
+            <button
+              onClick={() => {
+                setShowForm(true);
+                setError("");
+                setSuccess("");
+              }}
+              className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold hover:bg-blue-500"
+            >
               <Plus size={18} />
               Add Course
             </button>
           </div>
 
-          <div className="mt-10 grid gap-5 xl:grid-cols-3">
-            {courses.map((course) => (
-              <div
-                key={course.code}
-                className="rounded-2xl border border-white/10 bg-[#121722] p-6"
-              >
-                <div className="flex items-center justify-between">
-                  <div className={`rounded-xl ${course.color} bg-opacity-20 p-3`}>
-                    <BookOpen className="text-blue-300" size={24} />
-                  </div>
+          {error && (
+            <div className="mt-6 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
+              {error}
+            </div>
+          )}
 
-                  <ArrowUpRight className="text-slate-500" size={20} />
-                </div>
+          {success && (
+            <div className="mt-6 rounded-xl border border-green-500/30 bg-green-500/10 p-4 text-sm text-green-300">
+              {success}
+            </div>
+          )}
 
-                <h2 className="mt-6 text-lg font-semibold">
-                  {course.name}
-                </h2>
+          {showForm && (
+            <div className="mt-8 rounded-2xl border border-white/10 bg-[#121722] p-6">
+              <div className="mb-6 flex items-center justify-between">
+                <h2 className="text-lg font-semibold">Create a new course</h2>
+                <button
+                  onClick={() => setShowForm(false)}
+                  className="text-slate-400 hover:text-white"
+                  aria-label="Close form"
+                >
+                  <X size={20} />
+                </button>
+              </div>
 
-                <p className="mt-1 text-sm text-slate-500">
-                  {course.code}
-                </p>
-
-                <p className="mt-4 text-sm leading-6 text-slate-400">
-                  {course.description}
-                </p>
-
-                <div className="mt-7 flex justify-between text-sm">
-                  <span className="text-slate-400">Course progress</span>
-                  <span className="font-semibold">{course.progress}%</span>
-                </div>
-
-                <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10">
-                  <div
-                    className="h-full rounded-full bg-blue-500"
-                    style={{ width: `${course.progress}%` }}
+              <form onSubmit={handleCreateCourse} className="space-y-5">
+                <div>
+                  <label className="mb-2 block text-sm text-slate-300">
+                    Course name
+                  </label>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g. Data Structures and Algorithms"
+                    required
+                    className="w-full rounded-xl border border-white/10 bg-[#0b0d12] px-4 py-3 text-sm text-white outline-none focus:border-blue-500"
                   />
                 </div>
+
+                <div>
+                  <label className="mb-2 block text-sm text-slate-300">
+                    Description
+                  </label>
+                  <textarea
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="What will you be studying in this course?"
+                    rows={3}
+                    className="w-full resize-none rounded-xl border border-white/10 bg-[#0b0d12] px-4 py-3 text-sm text-white outline-none focus:border-blue-500"
+                  />
+                </div>
+
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {saving ? "Creating..." : "Create Course"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowForm(false)}
+                    className="rounded-xl border border-white/10 px-5 py-3 text-sm text-slate-300 hover:bg-white/5"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          <div className="mt-10">
+            {loading ? (
+              <p className="text-center text-slate-400">
+                Loading courses...
+              </p>
+            ) : courses.length === 0 ? (
+              <div className="rounded-2xl border border-white/10 bg-[#121722] p-10 text-center">
+                <BookOpen className="mx-auto text-slate-500" size={36} />
+                <h2 className="mt-4 text-lg font-semibold">No courses yet</h2>
+                <p className="mt-2 text-sm text-slate-400">
+                  Add your first course to get started.
+                </p>
               </div>
-            ))}
+            ) : (
+              <div className="grid gap-5 xl:grid-cols-3">
+                {courses.map((course, index) => {
+                  const colors = [
+                    "bg-blue-500",
+                    "bg-violet-500",
+                    "bg-emerald-500",
+                    "bg-orange-500",
+                  ];
+
+                  return (
+                    <div
+                      key={course.id}
+                      className="rounded-2xl border border-white/10 bg-[#121722] p-6"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div
+                          className={`rounded-xl ${colors[index % colors.length]} bg-opacity-20 p-3`}
+                        >
+                          <BookOpen className="text-blue-300" size={24} />
+                        </div>
+
+                        <button
+                          onClick={() => navigate("/tutor")}
+                          aria-label={`Study ${course.name}`}
+                          className="text-slate-500 hover:text-white"
+                        >
+                          <ArrowUpRight size={20} />
+                        </button>
+                      </div>
+
+                      <h2 className="mt-6 text-lg font-semibold">
+                        {course.name}
+                      </h2>
+
+                      <p className="mt-4 text-sm leading-6 text-slate-400">
+                        {course.description || "Your study workspace"}
+                      </p>
+
+                      <button
+                        onClick={() => navigate("/tutor")}
+                        className="mt-7 text-sm font-medium text-blue-400 hover:text-blue-300"
+                      >
+                        Start studying →
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       </div>
